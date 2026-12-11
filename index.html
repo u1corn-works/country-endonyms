@@ -36,6 +36,10 @@ main{max-width:880px;margin:0 auto;padding:12px 16px 60px}
 details.help{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px}
 details.help summary{cursor:pointer;font-weight:600}
 details.help p{margin:8px 0 0;color:var(--sub)}
+details.help a{color:var(--accent)}
+details.help details{margin-top:8px}
+details.help details summary{font-weight:400;color:var(--sub)}
+details.help pre{white-space:pre-wrap;font-size:11px;color:var(--sub);background:var(--chip);border-radius:8px;padding:8px 10px;margin:6px 0 0}
 .region{font-size:13px;font-weight:700;color:var(--sub);margin:22px 2px 8px;letter-spacing:.04em}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
 .head{display:flex;align-items:center;gap:12px;margin-bottom:4px;cursor:pointer}
@@ -100,9 +104,38 @@ details.help p{margin:8px 0 0;color:var(--sub)}
   <details class="help">
     <summary>ボタンと音声について</summary>
     <p><b>人の声</b>：ネイティブ話者の実際の録音を再生します（Wikimedia Commons に集められた Lingua Libre・Wiktionary の録音）。録音が複数あるときは、押すたびに別の話者に切り替わります。録音が見つからない国名は灰色になり、Forvo へのリンクが出ます。インターネット接続が必要です。</p>
-    <p><b>読み上げ</b>：人の声の録音がない単語は、ファイルに入っている合成音声（Microsoft のニューラル音声）を再生します。オフラインでも、どの端末でも鳴ります。合成音声のない言語は、近い言語の声で読ませていて、そのことを「〜で代用」と表示しています。それ以外の単語は、端末に入っている各言語の読み上げ音声で再生します。オフラインでも使えます。iPhone は「設定 › アクセシビリティ › 読み上げコンテンツ › 声」、Android は「Google 音声サービス」から声を追加すると、再生できる言語が増えます。</p>
+    <p><b>読み上げ</b>：<span id="ttsEmbedNote" hidden>人の声の録音がない単語は、ファイルに入っている合成音声（Microsoft のニューラル音声）を再生します。オフラインでも、どの端末でも鳴ります。合成音声のない言語は、近い言語の声で読ませていて、そのことを「〜で代用」と表示しています。それ以外の単語は、</span><span id="ttsDeviceNote">端末に入っている各言語の読み上げ音声で再生します。</span>オフラインでも使えます。iPhone は「設定 › アクセシビリティ › 読み上げコンテンツ › 声」、Android は「Google 音声サービス」から声を追加すると、再生できる言語が増えます。</p>
     <p><b>その国の人・形容詞</b>：性別で形が変わる言語では、「その国の人」は男性形と女性形を、形容詞は辞書に載る形（多くは男性単数）を載せています。</p>
     <p>国旗や国の形をタップすると大きく表示します。カタカナは発音の目安です。</p>
+  </details>
+  <details class="help">
+    <summary>出典・ライセンス</summary>
+    <p><b>人の声の録音</b>：<a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a> の各ファイルを、そのファイルのライセンス（CC BY-SA など）に従って使っています。録音を再生すると、話者・作者・ライセンス・出典ページへのリンクを単語の下に表示します。</p>
+    <p><b>国旗</b>：<a href="https://github.com/lipis/flag-icons" target="_blank" rel="noopener">flag-icons</a>（© 2013 Panayiotis Lipiridis、MIT License）の画像を、空白を詰めて使っています。</p>
+    <details>
+      <summary>flag-icons のライセンス全文</summary>
+<pre>The MIT License (MIT)
+
+Copyright (c) 2013 Panayiotis Lipiridis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+    </details>
   </details>
   <div id="list"></div>
 </main>
@@ -386,8 +419,14 @@ function sameLang(code, v){ return norm(v.lang).split("-")[0]===norm(code).split
 const API = "https://commons.wikimedia.org/w/api.php";
 const human = new Map();   // key "i-j" → {state, recs, idx, played, p}
 const nw = s => String(s).normalize("NFC").replace(/_/g," ").trim().toLowerCase();
-const strip = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").normalize("NFC");
-const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+// アラビア文字の母音記号（シャッダ以外）は書いても書かなくても同じ単語
+const AR_MARKS = /[\u0640\u064B-\u0650\u0652-\u065F\u0670]/g;
+// 母音記号を省くと別の単語になるもの（عُمان オマーン → عمان アンマン）
+const STRICT = new Set(["عُمان"]);
+const normW = (s, strict) => strict ? nw(s) : nw(s).replace(AR_MARKS, "");
+// 録音ファイル名の「言語コード-地域-単語」の地域部分として認めるもの（ISO 3166 の国コードなど）
+const REGION_OK = new Set("ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bv bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug um us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw uk lat png paris sursilv".split(" "));
+const LL_CAT = "Category:Lingua Libre pronunciation by ";
 // 行ID → [表記, ローマ字, カナ, 言語, 読み上げ用, 録音検索語, ラベル]
 //   国名: "i-j"、その国の人: "di-j"、形容詞: "ai-j"
 const ROWS = {};
@@ -397,40 +436,73 @@ D.forEach((c,i)=>{
     (src[c[1]]||[]).forEach((d,j)=>{ ROWS[`${p}${i}-${j}`] = [d[0],d[1],d[2],d[3],d[5]||null,null,d[4]||null]; });
 });
 const rowOf = k => ROWS[k];
-function searchWords(n){ return n[5] || [...new Set([n[4],n[0]].filter(Boolean))]; }
+function searchWords(n){
+  const base = n[5] ? [...n[5]] : [...new Set([n[4],n[0]].filter(Boolean))];
+  const out = [];
+  for(const w of base)
+    for(const v of (STRICT.has(n[0]) ? [w] : [w, w.replace(AR_MARKS,"")]))
+      if(!out.includes(v)) out.push(v);
+  return out;
+}
+function matchWords(n){
+  if(n[5]) return [...n[5]];
+  const ws = searchWords(n);
+  return ws.includes(n[0]) ? ws : [...ws, n[0]];
+}
 
 async function searchCommons(w){
-  const p = new URLSearchParams({action:"query",list:"search",srnamespace:"6",srlimit:"50",format:"json",origin:"*",srsearch:`intitle:"${w}" filetype:audio`});
+  const p = new URLSearchParams({action:"query",list:"search",srnamespace:"6",srlimit:"500",srprop:"",format:"json",origin:"*",srsearch:`intitle:"${w}" filetype:audio`});
   const r = await fetch(API+"?"+p);
   if(!r.ok) throw new Error("search "+r.status);
   const j = await r.json();
   return (j.query && j.query.search || []).map(x=>x.title);
 }
+// ファイル名がこの単語の録音なら {rank, speaker, tail, word} を返す（fetch_voices.py の match_title と同じ判定）
+//   Lingua Libre: 「LL-Q… (言語)-話者-単語」、Wiktionary: 「言語-地域…-単語」（地域は REGION_OK のものだけ）
 function matchTitle(t, n){
   const m = t.match(/^File:(.+)\.(wav|ogg|oga|opus|mp3|flac|webm)$/i);
   if(!m) return null;
   const rest = m[1], base = n[3].split("-")[0];
   const i3 = ISO3[base] || [], pf = PFX[base] || [base];
-  const words = n[5] || [...new Set([...searchWords(n), n[0]])];
   const ll = rest.match(/^LL-Q\d+ \(([a-z]{3})\)-(.+)$/i);
-  for(const w of words){
-    const W = nw(w), Ws = strip(W);
+  const strict = STRICT.has(n[0]);
+  for(const w of (strict ? [n[0]] : matchWords(n))){
+    const W = normW(w, strict);
     if(ll){
       if(!i3.includes(ll[1].toLowerCase())) return null;
-      const tail = nw(ll[2]);
-      if(tail.endsWith("-"+W) || strip(tail).endsWith("-"+Ws))
-        return {rank:1, speaker: ll[2].slice(0, Math.max(0, ll[2].length - w.length - 1))};
+      const tail = normW(ll[2], strict);
+      if(tail.endsWith("-"+W) && tail.length > W.length+1){
+        const o = ll[2].normalize("NFC").replace(/_/g," ").trim().replace(AR_MARKS,"");
+        return {rank:1, speaker:o.slice(0, o.length-W.length-1), tail, word:W};
+      }
       continue;
     }
-    const re = new RegExp("^(?:"+[...pf,...i3].map(escRe).join("|")+")(?:-[a-z]{2,8})*-"+escRe(Ws)+"\\d?$","i");
-    if(re.test(strip(nw(rest)))) return {rank:0, speaker:""};
+    const r = normW(rest, strict);
+    for(const c0 of [...pf, ...i3]){
+      const c = c0.toLowerCase();
+      if(!r.startsWith(c+"-")) continue;
+      const body = r.slice(c.length+1);
+      for(const cand of [W, ..."123456789"].map((d,i)=>i ? W+d : W)){
+        if(body === cand) return {rank:0, speaker:""};
+        if(body.endsWith("-"+cand) && body.slice(0, -(cand.length+1)).split("-").every(x=>REGION_OK.has(x)))
+          return {rank:0, speaker:""};
+      }
+    }
   }
   return null;
+}
+// Lingua Libre の録音: 話者名にハイフンがあると単語の区切りがあいまいなので、話者カテゴリで確かめる
+//   話者の部分は「ユーザー名」か「表示名 (ユーザー名)」。カテゴリはユーザー名で付いている
+function llOk(h, cats){
+  if(h.rank !== 1) return true;
+  const sp = (cats||[]).filter(c=>c.startsWith(LL_CAT)).map(c=>normW(c.slice(LL_CAT.length)));
+  if(sp.length) return sp.some(u=>h.tail === u+"-"+h.word || h.tail.endsWith(" ("+u+")-"+h.word));
+  return !h.speaker.includes("-");
 }
 const probe = document.createElement("audio");
 const typeOf = u => /\.mp3$/i.test(u)?"audio/mpeg":/\.wav$/i.test(u)?"audio/wav":/\.(ogg|oga)$/i.test(u)?"audio/ogg":/\.opus$/i.test(u)?"audio/ogg; codecs=opus":/\.flac$/i.test(u)?"audio/flac":/\.webm$/i.test(u)?"audio/webm":"";
 async function resolveFiles(titles){
-  const p = new URLSearchParams({action:"query",titles:titles.join("|"),prop:"videoinfo|imageinfo",viprop:"url|derivatives",iiprop:"url",format:"json",origin:"*"});
+  const p = new URLSearchParams({action:"query",titles:titles.join("|"),prop:"videoinfo|imageinfo|categories",cllimit:"max",viprop:"url|derivatives",iiprop:"url|extmetadata",iiextmetadatafilter:"Artist|LicenseShortName|LicenseUrl",format:"json",origin:"*"});
   const r = await fetch(API+"?"+p);
   if(!r.ok) throw new Error("info "+r.status);
   const j = await r.json(), out = {};
@@ -441,9 +513,21 @@ async function resolveFiles(titles){
     const pick = cands.find(c=>/mpeg|mp3/.test(c.type) && probe.canPlayType(c.type))
               || cands.find(c=>c.type && probe.canPlayType(c.type))
               || cands[cands.length-1];
-    out[pg.title] = {src:pick.src, page:info.descriptionurl || ("https://commons.wikimedia.org/wiki/"+encodeURIComponent(pg.title))};
+    out[pg.title] = {src:pick.src, page:info.descriptionurl || ("https://commons.wikimedia.org/wiki/"+encodeURIComponent(pg.title)), cats:(pg.categories||[]).map(c=>c.title), ...creditOf(ii)};
   }
   return out;
+}
+// 作者名・ライセンス（Commons の extmetadata から）
+function creditOf(ii){
+  const m = (ii && ii.extmetadata) || {};
+  const val = k => (m[k] && m[k].value) || "";
+  let author = new DOMParser().parseFromString(val("Artist"), "text/html").body.textContent.replace(/\s+/g," ").trim();
+  // Lingua Libre は「Speaker: 話者 Recorder: 録音者」。話者はファイル名から出しているので、録音者を作者として出す
+  const sr = author.match(/^Speaker:\s*(.*?)\s*Recorder:\s*(.+)$/i);
+  if(sr) author = sr[2].trim();
+  let licUrl = val("LicenseUrl").replace(/^http:\/\//, "https://").replace(/^\/\//, "https://");
+  if(!/^https:\/\//.test(licUrl)) licUrl = "";
+  return {author, lic: val("LicenseShortName").trim(), licUrl};
 }
 function lookup(k){
   const cur = human.get(k);
@@ -462,13 +546,16 @@ function lookup(k){
     try{
       const titles = new Set();
       (await Promise.all(searchWords(n).map(searchCommons))).flat().forEach(t=>titles.add(t));
-      const hits = [];
-      for(const t of titles){ const r = matchTitle(t, n); if(r) hits.push({t, ...r}); }
+      const hits = [], stems = new Set();
+      for(const t of titles){
+        const r = matchTitle(t, n), stem = nw(t.replace(/\.[^.]+$/,""));
+        if(r && !stems.has(stem)){ stems.add(stem); hits.push({t, ...r}); }   // 同じ録音の別形式（.ogg と .oga など）は1つだけ
+      }
       hits.sort((a,b)=>a.rank-b.rank);
       const top = hits.slice(0, 8);
       if(top.length){
         const info = await resolveFiles(top.map(x=>x.t));
-        h.recs = top.filter(x=>info[x.t]).map(x=>({...x, ...info[x.t]}));
+        h.recs = top.filter(x=>info[x.t] && llOk(x, info[x.t].cats)).map(x=>({...x, ...info[x.t]}));
       }
       h.state = h.recs.length ? "ok" : "none";
     }catch(e){ h.state = "err"; }
@@ -501,7 +588,10 @@ function hstatHTML(k){
   const r = h.recs[h.idx];
   if(!h.played) return `・<span class="ok">● 録音${h.recs.length}件</span>`;
   const who = r.speaker ? `話者 ${esc(r.speaker)}` : "録音";
-  return `・<span class="ok">${h.recs.length>1?`${h.idx+1}/${h.recs.length} `:""}${who}</span> <a href="${esc(r.page)}" target="_blank" rel="noopener">出典</a>`;
+  const sp = nw(r.speaker||""), au = nw(r.author||"");
+  const by = au && au !== sp && !sp.endsWith(`(${au})`) ? ` 作者 ${esc(r.author)}` : "";
+  const lic = !r.lic ? "" : r.licUrl ? ` <a href="${esc(r.licUrl)}" target="_blank" rel="noopener license">${esc(r.lic)}</a>` : ` ${esc(r.lic)}`;
+  return `・<span class="ok">${h.recs.length>1?`${h.idx+1}/${h.recs.length} `:""}${who}</span>${by}${lic} <a href="${esc(r.page)}" target="_blank" rel="noopener">出典</a>`;
 }
 function paint(k){
   const h = human.get(k);
@@ -677,6 +767,7 @@ document.getElementById("q").addEventListener("input",e=>{ query=e.target.value;
 
 function loadVoices(){ if(!hasTTS) return; const vs=speechSynthesis.getVoices(); if(vs.length){ voices=vs; render(); updateStat(); } }
 if(hasTTS){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; setTimeout(loadVoices,800); }
+if(EMBED_TTS) document.getElementById("ttsEmbedNote").hidden = false;
 render(); updateStat();
 </script>
 </body>

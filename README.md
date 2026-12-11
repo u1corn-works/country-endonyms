@@ -20,6 +20,7 @@ python fetch_voices.py
 
 取得には20〜40分ほどかかる。途中で止めても `voices_cache.json` から続きを再開できる。
 
-## 録音の出典
+## 出典・ライセンス
 
-録音は Wikimedia Commons 上の各ファイルのライセンスに従う。各録音の出典ページはアプリ内の「出典」リンクから確認できる。
+- **録音**: Wikimedia Commons 上の各ファイルのライセンス（CC BY-SA など）に従う。アプリで録音を再生すると、話者・作者・ライセンス・出典ページへのリンクが表示される。
+- **国旗**: [flag-icons](https://github.com/lipis/flag-icons)（© 2013 Panayiotis Lipiridis、MIT License）。ライセンス全文はアプリの「出典・ライセンス」欄にある。

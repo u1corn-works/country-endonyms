@@ -205,12 +205,14 @@ def match_title(t, n):
 
 
 def ll_ok(h, cats):
-    """Lingua Libre の録音: 話者名にハイフンがあると単語の区切りがあいまいなので、話者カテゴリで確かめる"""
+    """Lingua Libre の録音: 話者名にハイフンがあると単語の区切りがあいまいなので、話者カテゴリで確かめる
+    話者の部分は「ユーザー名」か「表示名 (ユーザー名)」。カテゴリはユーザー名で付いている"""
     if h["rank"] != 1:
         return True
-    speakers = [c[len(LL_CAT):] for c in cats if c.startswith(LL_CAT)]
+    speakers = [norm(c[len(LL_CAT):]) for c in cats if c.startswith(LL_CAT)]
     if speakers:
-        return any(h["tail"] == norm(s) + "-" + h["word"] for s in speakers)
+        return any(h["tail"] == s + "-" + h["word"] or h["tail"].endswith(" (" + s + ")-" + h["word"])
+                   for s in speakers)
     return "-" not in h["speaker"]
 
 
