@@ -1,6 +1,6 @@
 # 世界の国名・現地読み (Country Endonyms)
 
-**▶ 今すぐ開く: https://u1corn-works.github.io/country-endonyms/**
+**▶ 今すぐ開く: https://u1corn-works.com/country-endonyms/**
 
 世界の国の「国名・その国の人・形容詞（〜の）」を、その国の言葉の綴りと読みで調べ、音声で聞ける単一HTMLのツール。
 
